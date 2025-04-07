@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+*.pyd
+poetry.lock
+.env
+.vscode/
+.coverage
+htmlcov/
+.cache/
+*.log
+.pytest_cache/
