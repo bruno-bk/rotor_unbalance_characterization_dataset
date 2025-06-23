@@ -41,11 +41,13 @@ int main() {
     struct timeval tv, target;
     gettimeofday(&target, NULL);
 
+    printf("X, Y, Z, sec, usec\n");
+
     for (int i = 0; i < 10000; i++) {
         gettimeofday(&tv, NULL);
 
         read_accel(fd, &ax, &ay, &az);
-        printf("%.6f, %.6f, %.6f, %d.%.6d\n", ax, ay, az, tv.tv_sec, tv.tv_usec);
+        printf("%.6f, %.6f, %.6f, %ld, %.6ld\n", ax, ay, az, tv.tv_sec, tv.tv_usec);
 
         add_us_to_timeval(&target, SAMPLE_PERIOD_US);
 
