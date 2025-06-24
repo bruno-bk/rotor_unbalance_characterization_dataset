@@ -2,8 +2,10 @@ import sys
 import os
 from PyQt5.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
-    QPushButton, QLabel, QFileDialog, QFrame
+    QPushButton, QLabel, QFileDialog, QFrame, QLineEdit,
+    QFormLayout, QSlider, QCheckBox
 )
+from PyQt5.QtCore import Qt
 import pyqtgraph as pg
 
 from csv_loader import CSVLoader
@@ -13,15 +15,25 @@ class PlotArea(pg.PlotWidget):
     def __init__(self):
         super().__init__()
         self.setBackground("w")
-        self.setTitle("Gráfico de Dados CSV")
+        self.setTitle("Gráfico de Dados do acelerômetro")
         self.plotItem.showGrid(x=True, y=True)
+        self.plotItem.addLegend()
 
-    def plot_csv_data(self, x, y, color = 'b'):
-        self.plot(x, y, pen=pg.mkPen(color=color, width=2))
+    def plot_csv_data(self, x, series_dict):
+        self.clear()
+        self.plotItem.legend.clear()
+        cores = {"X": "b", "Y": "g", "Z": "r"}
+
+        for eixo, y in series_dict.items():
+            cor = cores.get(eixo, "k")
+            self.plotItem.plot(x, y,
+                               pen=pg.mkPen(color=cor, width=2),
+                               name=eixo
+                            )
 
 
 class ControlPanel(QWidget):
-    def __init__(self, parent_callback_selecionar_csv):
+    def __init__(self, parent_callback_selecionar_csv, parent_callback_atualizar_visualizacao):
         super().__init__()
         self.layout = QVBoxLayout()
         self.setLayout(self.layout)
@@ -38,16 +50,90 @@ class ControlPanel(QWidget):
         linha.setFrameShadow(QFrame.Sunken)
         self.layout.addWidget(linha)
 
+        form = QFormLayout()
+        self.input_janela_tempo = QLineEdit("100")
+        self.input_janela_tempo.editingFinished.connect(parent_callback_atualizar_visualizacao)
+        form.addRow("Duração da janela (ms):", self.input_janela_tempo)
+        self.layout.addLayout(form)
+
+        self.layout.addWidget(QLabel("Posição da janela (%)"))
+        layout_posicao = QHBoxLayout()
+        self.slider_posicao = QSlider(Qt.Horizontal)
+        self.slider_posicao.setRange(0, 100)
+        self.slider_posicao.setValue(50)
+        self.slider_posicao.setTickInterval(10)
+        self.slider_posicao.setTickPosition(QSlider.TicksBelow)
+        self.slider_posicao.valueChanged.connect(self.sync_slider_text)
+        layout_posicao.addWidget(self.slider_posicao)
+
+        self.input_posicao = QLineEdit("50")
+        self.input_posicao.setFixedWidth(50)
+        self.input_posicao.editingFinished.connect(self.sync_text_slider)
+        layout_posicao.addWidget(self.input_posicao)
+        self.layout.addLayout(layout_posicao)
+        self.slider_posicao.valueChanged.connect(parent_callback_atualizar_visualizacao)
+
+        self.layout.addWidget(QLabel("Eixos a visualizar:"))
+        layout_eixos = QHBoxLayout()
+        self.checkbox_x = QCheckBox("X")
+        self.checkbox_y = QCheckBox("Y")
+        self.checkbox_z = QCheckBox("Z")
+        self.checkbox_x.setChecked(True)
+        self.checkbox_x.stateChanged.connect(parent_callback_atualizar_visualizacao)
+        self.checkbox_y.stateChanged.connect(parent_callback_atualizar_visualizacao)
+        self.checkbox_z.stateChanged.connect(parent_callback_atualizar_visualizacao)
+        layout_eixos.addWidget(self.checkbox_x)
+        layout_eixos.addWidget(self.checkbox_y)
+        layout_eixos.addWidget(self.checkbox_z)
+        self.layout.addLayout(layout_eixos)
+
         self.layout.addStretch()
+
+    def sync_slider_text(self, value):
+        self.input_posicao.setText(str(value))
+
+    def sync_text_slider(self):
+        try:
+            valor = int(self.input_posicao.text())
+            if 0 <= valor <= 100:
+                self.slider_posicao.setValue(valor)
+            else:
+                raise ValueError
+        except ValueError:
+            self.input_posicao.setText(str(self.slider_posicao.value()))
 
     def atualizar_label_arquivo(self, caminho):
         self.label_arquivo.setText(f"Selecionado: {os.path.basename(caminho)}")
+
+    def get_parametros_janela(self, total_duracao):
+        try:
+            duracao = float(self.input_janela_tempo.text())/1000
+            if duracao <= 0 or duracao > total_duracao:
+                raise ValueError()
+        except ValueError:
+            duracao = min(10, total_duracao)
+
+        porcentagem = float(self.input_posicao.text()) / 100.0
+        centro = porcentagem * total_duracao
+        inicio = max(0.0, centro - duracao / 2)
+        fim = min(total_duracao, inicio + duracao)
+        return inicio, fim
+    
+    def get_eixos_selecionados(self):
+        eixos = []
+        if self.checkbox_x.isChecked():
+            eixos.append("X")
+        if self.checkbox_y.isChecked():
+            eixos.append("Y")
+        if self.checkbox_z.isChecked():
+            eixos.append("Z")
+        return eixos
 
 
 class MainWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Visualizador de Dados CSV")
+        self.setWindowTitle("Visualizador de Dados do acelerômetro")
         self.setGeometry(100, 100, 1000, 600)
 
         self.csv_loader = CSVLoader()
@@ -55,11 +141,37 @@ class MainWindow(QWidget):
         layout_principal = QHBoxLayout()
         self.setLayout(layout_principal)
 
-        self.control_panel = ControlPanel(self.selecionar_csv)
+        self.control_panel = ControlPanel(self.selecionar_csv, self.atualizar_janela_visualizacao)
         layout_principal.addWidget(self.control_panel, stretch=1)
 
         self.plot_area = PlotArea()
         layout_principal.addWidget(self.plot_area, stretch=4)
+
+    def atualizar_janela_visualizacao(self):
+        if not self.csv_loader.esta_carregado():
+            return
+
+        timestamp = self.csv_loader.get_timestamp()
+        tempo_inicial = timestamp[0]
+        tempo_final = timestamp[-1]
+        duracao_total = tempo_final - tempo_inicial
+
+        inicio_rel, fim_rel = self.control_panel.get_parametros_janela(duracao_total)
+        inicio_abs = tempo_inicial + inicio_rel
+        fim_abs = tempo_inicial + fim_rel
+
+        mask = (timestamp >= inicio_abs) & (timestamp <= fim_abs)
+
+        x = timestamp[mask]
+        eixos = self.control_panel.get_eixos_selecionados()
+        series = {}
+
+        for eixo in eixos:
+            y = self.csv_loader.get_coluna(eixo)[mask]
+            series[eixo] = y
+
+        print(f"[INFO] Plotando eixos: {eixos} | Intervalo: {inicio_abs:.2f}s → {fim_abs:.2f}s")
+        self.plot_area.plot_csv_data(x, series)
 
     def selecionar_csv(self):
         arquivo, _ = QFileDialog.getOpenFileName(
@@ -70,23 +182,10 @@ class MainWindow(QWidget):
         )
         if arquivo:
             print(f"[DEBUG] Arquivo selecionado: {arquivo}")
-            self.control_panel.atualizar_label_arquivo(arquivo)
-
             self.csv_loader.carregar(arquivo)
             if self.csv_loader.esta_carregado():
-                self.plot_area.clear()
-
-                x = self.csv_loader.get_timestamp()
-                y = self.csv_loader.get_coluna("X")
-                self.plot_area.plot_csv_data(x, y)
-
-                x = self.csv_loader.get_timestamp()
-                y = self.csv_loader.get_coluna("Y")
-                self.plot_area.plot_csv_data(x, y, 'r')
-
-                x = self.csv_loader.get_timestamp()
-                y = self.csv_loader.get_coluna("Z")
-                self.plot_area.plot_csv_data(x, y, 'g')
+                self.control_panel.atualizar_label_arquivo(arquivo)
+                self.atualizar_janela_visualizacao()
 
 
 if __name__ == "__main__":
