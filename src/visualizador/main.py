@@ -7,13 +7,15 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtCore import Qt
 import pyqtgraph as pg
+import datetime
 
 from csv_loader import CSVLoader
 
 
 class PlotArea(pg.PlotWidget):
     def __init__(self):
-        super().__init__()
+        axis = DateAxisItem()
+        super().__init__(axisItems={'bottom': axis})
         self.setBackground("w")
         self.setTitle("Gráfico de Dados do acelerômetro")
         self.plotItem.showGrid(x=True, y=True)
@@ -30,6 +32,14 @@ class PlotArea(pg.PlotWidget):
                                pen=pg.mkPen(color=cor, width=2),
                                name=eixo
                             )
+            
+
+class DateAxisItem(pg.AxisItem):
+    def __init__(self, *args, **kwargs):
+        super().__init__(orientation='bottom', *args, **kwargs)
+
+    def tickStrings(self, values, scale, spacing):
+        return [datetime.datetime.fromtimestamp(v).strftime("%H:%M:%S.%f")[:-3] for v in values]
 
 
 class ControlPanel(QWidget):
