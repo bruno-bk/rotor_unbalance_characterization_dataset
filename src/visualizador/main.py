@@ -8,6 +8,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtCore import Qt
 import pyqtgraph as pg
 import datetime
+import numpy as np
 
 from csv_loader import CSVLoader
 
@@ -120,12 +121,15 @@ class ControlPanel(QWidget):
         self.periodo_min = QLineEdit("0")
         self.periodo_min.setReadOnly(True)
         form.addRow("Periodo min(ms):", self.periodo_min)
-        self.layout.addLayout(form)
 
-        form = QFormLayout()
         self.periodo_max = QLineEdit("0")
         self.periodo_max.setReadOnly(True)
         form.addRow("Periodo max(ms):", self.periodo_max)
+
+        self.freq_principal = QLineEdit("0")
+        self.freq_principal.setReadOnly(True)
+        form.addRow("Freq dominante(Hz):", self.freq_principal)
+
         self.layout.addLayout(form)
 
         self.layout.addStretch()
@@ -186,6 +190,13 @@ class ControlPanel(QWidget):
         self.periodo_min.setText(str(min))
         self.periodo_max.setText(str(max))
 
+    def calcular_fft(self, x):
+        n = len(x)
+        frequencias = np.fft.rfftfreq(n, d=1/1000)
+        espectro = np.abs(np.fft.rfft(x))
+        indice_max = np.argmax(espectro)
+        self.freq_principal.setText(str(round(frequencias[indice_max], 2)))
+
 
 class MainWindow(QWidget):
     def __init__(self):
@@ -243,7 +254,7 @@ class MainWindow(QWidget):
             self.plot_rpm.plot_csv_data(x, y)
 
         self.control_panel.atualizar_periodos(x)
-
+        self.control_panel.calcular_fft(self.csv_loader.get_coluna("X")[mask])
 
     def selecionar_csv(self):
         arquivo, _ = QFileDialog.getOpenFileName(
