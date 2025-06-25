@@ -1,4 +1,5 @@
 #include "mpu9250.h"
+#include "tacometro.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -41,13 +42,23 @@ int main() {
     struct timeval tv, target;
     gettimeofday(&target, NULL);
 
-    printf("X, Y, Z, sec, usec\n");
+    #if ENABLE_TACOMETRO
+        setup_tacometro();
+        printf("X, Y, Z, RPM, sec, usec\n");
+    #else
+        printf("X, Y, Z, sec, usec\n");
+    #endif
+    
 
     for (int i = 0; i < 10000; i++) {
         gettimeofday(&tv, NULL);
 
         read_accel(fd, &ax, &ay, &az);
-        printf("%.6f, %.6f, %.6f, %ld, %.6ld\n", ax, ay, az, tv.tv_sec, tv.tv_usec);
+        #if ENABLE_TACOMETRO
+            printf("%.6f, %.6f, %.6f, %.2f, %ld, %.6ld\n", ax, ay, az, current_rpm, tv.tv_sec, tv.tv_usec);
+        #else
+            printf("%.6f, %.6f, %.6f, %ld, %.6ld\n", ax, ay, az, tv.tv_sec, tv.tv_usec);
+        #endif
 
         add_us_to_timeval(&target, SAMPLE_PERIOD_US);
 
