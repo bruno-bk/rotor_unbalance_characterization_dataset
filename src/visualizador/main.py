@@ -12,7 +12,7 @@ import datetime
 from csv_loader import CSVLoader
 
 
-class PlotArea(pg.PlotWidget):
+class PlotAcell(pg.PlotWidget):
     def __init__(self):
         axis = DateAxisItem()
         super().__init__(axisItems={'bottom': axis})
@@ -32,6 +32,25 @@ class PlotArea(pg.PlotWidget):
                                pen=pg.mkPen(color=cor, width=2),
                                name=eixo
                             )
+
+
+class PlotRPM(pg.PlotWidget):
+    def __init__(self):
+        axis = DateAxisItem()
+        super().__init__(axisItems={'bottom': axis})
+        self.setBackground("w")
+        self.setTitle("Gráfico de Rotação")
+        self.plotItem.showGrid(x=True, y=True)
+        self.plotItem.addLegend()
+
+    def plot_csv_data(self, x, rpm):
+        self.clear()
+        self.plotItem.legend.clear()
+
+        self.plotItem.plot(x, rpm,
+                            pen=pg.mkPen(color='k', width=2),
+                            name="rpm"
+                        )
             
 
 class DateAxisItem(pg.AxisItem):
@@ -97,6 +116,18 @@ class ControlPanel(QWidget):
         layout_eixos.addWidget(self.checkbox_z)
         self.layout.addLayout(layout_eixos)
 
+        form = QFormLayout()
+        self.periodo_min = QLineEdit("0")
+        self.periodo_min.setReadOnly(True)
+        form.addRow("Periodo min(ms):", self.periodo_min)
+        self.layout.addLayout(form)
+
+        form = QFormLayout()
+        self.periodo_max = QLineEdit("0")
+        self.periodo_max.setReadOnly(True)
+        form.addRow("Periodo max(ms):", self.periodo_max)
+        self.layout.addLayout(form)
+
         self.layout.addStretch()
 
     def sync_slider_text(self, value):
@@ -138,6 +169,22 @@ class ControlPanel(QWidget):
         if self.checkbox_z.isChecked():
             eixos.append("Z")
         return eixos
+    
+    def atualizar_periodos(self, x):
+        min = x[1] - x[0]
+        max = min
+        for i in range(len(x) - 1):
+            diff = x[i+1] - x[i]
+            if diff < min:
+                min = diff
+            if diff > max:
+                max = diff
+
+        min = round(min * 1000, 4)
+        max = round(max * 1000, 4)
+
+        self.periodo_min.setText(str(min))
+        self.periodo_max.setText(str(max))
 
 
 class MainWindow(QWidget):
@@ -154,8 +201,15 @@ class MainWindow(QWidget):
         self.control_panel = ControlPanel(self.selecionar_csv, self.atualizar_janela_visualizacao)
         layout_principal.addWidget(self.control_panel, stretch=1)
 
-        self.plot_area = PlotArea()
-        layout_principal.addWidget(self.plot_area, stretch=4)
+        layout_graficos = QVBoxLayout()
+        self.plot_acell = PlotAcell()
+        layout_graficos.addWidget(self.plot_acell, stretch=4)
+
+        self.plot_rpm = PlotRPM()
+        self.plot_rpm.setXLink(self.plot_acell)
+        layout_graficos.addWidget(self.plot_rpm, stretch=2)
+
+        layout_principal.addLayout(layout_graficos, stretch=4)
 
     def atualizar_janela_visualizacao(self):
         if not self.csv_loader.esta_carregado():
@@ -181,7 +235,15 @@ class MainWindow(QWidget):
             series[eixo] = y
 
         print(f"[INFO] Plotando eixos: {eixos} | Intervalo: {inicio_abs:.2f}s → {fim_abs:.2f}s")
-        self.plot_area.plot_csv_data(x, series)
+        self.plot_acell.plot_csv_data(x, series)
+
+        y = self.csv_loader.get_coluna("RPM")
+        if y is not None:
+            y = y[mask]
+            self.plot_rpm.plot_csv_data(x, y)
+
+        self.control_panel.atualizar_periodos(x)
+
 
     def selecionar_csv(self):
         arquivo, _ = QFileDialog.getOpenFileName(
