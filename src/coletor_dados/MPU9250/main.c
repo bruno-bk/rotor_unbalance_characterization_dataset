@@ -48,13 +48,14 @@ int main() {
     #else
         printf("X, Y, Z, sec, usec\n");
     #endif
-    
 
+    float current_rpm = 0;
     for (int i = 0; i < 10000; i++) {
         gettimeofday(&tv, NULL);
 
         read_accel(fd, &ax, &ay, &az);
         #if ENABLE_TACOMETRO
+            current_rpm = get_rpm();
             printf("%.6f, %.6f, %.6f, %.2f, %ld, %.6ld\n", ax, ay, az, current_rpm, tv.tv_sec, tv.tv_usec);
         #else
             printf("%.6f, %.6f, %.6f, %ld, %.6ld\n", ax, ay, az, tv.tv_sec, tv.tv_usec);
@@ -65,6 +66,7 @@ int main() {
         wait_until(&target);
     }
 
+    shutdown_tacometro();
     spi_close(fd);
     return 0;
 }

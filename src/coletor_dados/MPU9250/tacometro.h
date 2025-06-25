@@ -7,7 +7,9 @@
 #define ENABLE_TACOMETRO 1
 #define TACHO_GPIO_PIN 25
 
-extern volatile float current_rpm;
+// extern volatile float current_rpm;
 void setup_tacometro();
+void shutdown_tacometro();
+float get_rpm();
 
 #endif
