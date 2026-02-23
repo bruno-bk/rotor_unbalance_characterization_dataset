@@ -33,6 +33,7 @@ class PlotAcell(pg.PlotWidget):
                                pen=pg.mkPen(color=cor, width=2),
                                name=eixo
                             )
+        self.plotItem.autoRange()
 
 
 class PlotRPM(pg.PlotWidget):
@@ -52,6 +53,7 @@ class PlotRPM(pg.PlotWidget):
                             pen=pg.mkPen(color='k', width=2),
                             name="rpm"
                         )
+        self.plotItem.autoRange()
             
 
 class DateAxisItem(pg.AxisItem):
@@ -119,9 +121,9 @@ class ControlPanel(QWidget):
         self.periodo_max.setReadOnly(True)
         form.addRow("Periodo max(ms):", self.periodo_max)
 
-        self.freq_principal = QLineEdit("0")
-        self.freq_principal.setReadOnly(True)
-        form.addRow("Freq dominante(Hz):", self.freq_principal)
+        # self.freq_principal = QLineEdit("0")
+        # self.freq_principal.setReadOnly(True)
+        # form.addRow("Freq dominante(Hz):", self.freq_principal)
 
         self.layout.addLayout(form)
 
@@ -140,8 +142,8 @@ class ControlPanel(QWidget):
         except ValueError:
             self.input_posicao.setText(str(self.slider_posicao.value()))
 
-    def atualizar_label_arquivo(self, caminho):
-        self.label_arquivo.setText(f"Selecionado: {os.path.basename(caminho)}")
+    def atualizar_label_arquivo(self, texto):
+        self.label_arquivo.setText(texto)
 
     def get_parametros_janela(self, total_duracao):
         try:
@@ -217,6 +219,7 @@ class MainWindow(QWidget):
 
     def atualizar_janela_visualizacao(self):
         if not self.csv_loader.esta_carregado():
+            self.limpar_tela()
             return
 
         timestamp = self.csv_loader.get_timestamp()
@@ -247,7 +250,11 @@ class MainWindow(QWidget):
             self.plot_rpm.plot_csv_data(x, y)
 
         self.control_panel.atualizar_periodos(x)
-        self.control_panel.calcular_fft(self.csv_loader.get_coluna("X")[mask])
+        # self.control_panel.calcular_fft(self.csv_loader.get_coluna("X")[mask])
+
+    def limpar_tela(self):
+        self.plot_acell.clear()
+        self.plot_rpm.clear()
 
     def selecionar_csv(self):
         arquivo, _ = QFileDialog.getOpenFileName(
@@ -257,11 +264,16 @@ class MainWindow(QWidget):
             "Arquivos CSV (*.csv);;Todos os arquivos (*)"
         )
         if arquivo:
-            print(f"[DEBUG] Arquivo selecionado: {arquivo}")
+            print(f"[DEBUG] Arquivo selecionado (teste): {arquivo}")
+            self.limpar_tela()
+            self.control_panel.atualizar_label_arquivo("Carregando arquivo...")
+            QApplication.processEvents()
             self.csv_loader.carregar(arquivo)
             if self.csv_loader.esta_carregado():
-                self.control_panel.atualizar_label_arquivo(arquivo)
+                self.control_panel.atualizar_label_arquivo(f"Selecionado: {os.path.basename(arquivo)}")
                 self.atualizar_janela_visualizacao()
+            else:
+                self.control_panel.atualizar_label_arquivo(f"Erro ao carregar o arquivo: {os.path.basename(arquivo)}")
 
 
 if __name__ == "__main__":

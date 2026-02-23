@@ -55,7 +55,7 @@ void set_realtime_priority() {
 
 void* thread_acquisition(void* arg) {
     int fd = *(int*)arg;
-    int i = 0;
+    uint32_t i = 0;
     struct timespec target;
     clock_gettime(CLOCK_MONOTONIC, &target);
 
@@ -76,7 +76,7 @@ void* thread_acquisition(void* arg) {
         add_us_to_timespec(&target, SAMPLE_PERIOD_US);
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &target, NULL);
 
-        if(i++ > 100000) break;
+        if(i++ > UINT32_MAX) break;
     }
 
     return NULL;

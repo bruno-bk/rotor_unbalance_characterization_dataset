@@ -11,3 +11,6 @@ htmlcov/
 .cache/
 *.log
 .pytest_cache/
+*.ini
+*.code-workspace
+venv/
